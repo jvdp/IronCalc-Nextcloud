@@ -7,7 +7,6 @@ use rocket::futures::TryFutureExt;
 use rocket::http::Status;
 use rocket::request::{FromRequest, Outcome};
 use rocket::serde::Serialize;
-use serde_json::json;
 
 use crate::Config;
 
@@ -154,9 +153,9 @@ impl<'r> ExAppContext<'r> {
         Ok(())
     }
 
-    async fn unregister(&self, url: &str, name: &str) -> Result<(), Status> {
+    async fn unregister(&self, url: &str, params: &impl Serialize) -> Result<(), Status> {
         self.request(Method::DELETE, url)
-            .json(&json!({ "name": name }))
+            .query(params)
             .send()
             .await
             .and_then(|resp| resp.error_for_status())
@@ -173,8 +172,11 @@ impl<'r> ExAppContext<'r> {
     }
 
     pub async fn unregister_top_menu(&self, name: &str) -> Result<(), Status> {
-        self.unregister("/ocs/v2.php/apps/app_api/api/v1/ui/top-menu", name)
-            .await
+        self.unregister(
+            "/ocs/v2.php/apps/app_api/api/v1/ui/top-menu",
+            &[("name", name)],
+        )
+        .await
     }
 
     pub async fn register_script(&self, script: &Script<'_>) -> Result<(), Status> {
@@ -182,8 +184,8 @@ impl<'r> ExAppContext<'r> {
             .await
     }
 
-    pub async fn unregister_script(&self, name: &str) -> Result<(), Status> {
-        self.unregister("/ocs/v2.php/apps/app_api/api/v1/ui/script", name)
+    pub async fn unregister_script(&self, script: &Script<'_>) -> Result<(), Status> {
+        self.unregister("/ocs/v2.php/apps/app_api/api/v1/ui/script", script)
             .await
     }
 
@@ -198,7 +200,7 @@ impl<'r> ExAppContext<'r> {
     pub async fn unregister_files_action(&self, name: &str) -> Result<(), Status> {
         self.unregister(
             "/ocs/v2.php/apps/app_api/api/v1/ui/files-actions-menu?format=json",
-            name,
+            &[("name", name)],
         )
         .await
     }
@@ -232,5 +234,31 @@ impl<'r> FromRequest<'r> for ExAppContext<'r> {
             Outcome::Error((Status::BadRequest, ExAppContextError {})),
             Outcome::Success,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn script_unregister_sends_type_name_and_path() {
+        // AppAPI's deleteExAppScript requires all three, and answers 400 without them
+        let script = Script {
+            r#type: "top_menu",
+            name: "ironcalc",
+            path: "assets/main",
+        };
+        let request = Client::new()
+            .delete("http://nextcloud/ocs/v2.php/apps/app_api/api/v1/ui/script")
+            .query(&script)
+            .build();
+        assert_eq!(
+            request
+                .map(|r| r.url().query().map(str::to_owned))
+                .ok()
+                .flatten(),
+            Some("type=top_menu&name=ironcalc&path=assets%2Fmain".to_owned())
+        );
     }
 }

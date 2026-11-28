@@ -120,7 +120,7 @@ pub async fn enabled(
     } else {
         rocket::tokio::try_join!(
             ctx.unregister_top_menu(top_menu.name),
-            ctx.unregister_script(script.name),
+            ctx.unregister_script(&script),
             ctx.unregister_files_action(files_action.name),
         )?;
     }
