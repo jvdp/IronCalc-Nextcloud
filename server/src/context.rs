@@ -1,5 +1,5 @@
 use base64::Engine;
-use base64::prelude::BASE64_URL_SAFE;
+use base64::prelude::BASE64_STANDARD;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Method, RequestBuilder};
 use rocket::Request;
@@ -211,9 +211,7 @@ impl<'r> FromRequest<'r> for ExAppContext<'r> {
     async fn from_request(req: &'r Request<'_>) -> Outcome<Self, Self::Error> {
         (|| {
             let authorization_app_api = req.headers().get_one("authorization-app-api")?;
-            let decoded_auth = BASE64_URL_SAFE.decode(authorization_app_api).ok()?;
-            let decoded_auth_str = String::from_utf8(decoded_auth).ok()?;
-            let (user_id, secret) = decoded_auth_str.split_once(":")?;
+            let (user_id, secret) = decode_authorization(authorization_app_api)?;
             rocket::debug!("Request from user {user_id}");
             let config = req.rocket().state::<Config>()?;
             Some(ExAppContext {
@@ -224,13 +222,39 @@ impl<'r> FromRequest<'r> for ExAppContext<'r> {
                 ex_app_version: req.headers().get_one("ex-app-version")?,
                 authorization_app_api: req.headers().get_one("authorization-app-api")?,
                 aa_request_id: req.headers().get_one("aa-request-id")?,
-                user_id: user_id.to_owned(),
-                secret: secret.to_owned(),
+                user_id,
+                secret,
             })
         })()
         .map_or(
             Outcome::Error((Status::BadRequest, ExAppContextError {})),
             Outcome::Success,
         )
+    }
+}
+
+/// AppAPI builds the header with PHP's `base64_encode`: standard alphabet, padded.
+fn decode_authorization(header: &str) -> Option<(String, String)> {
+    let decoded = String::from_utf8(BASE64_STANDARD.decode(header).ok()?).ok()?;
+    let (user_id, secret) = decoded.split_once(':')?;
+    Some((user_id.to_owned(), secret.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_standard_alphabet() {
+        // base64("admin:a?>b") is "YWRtaW46YT8+Yg==", with a '+' that URL-safe decoding rejects
+        assert_eq!(
+            decode_authorization("YWRtaW46YT8+Yg=="),
+            Some(("admin".to_owned(), "a?>b".to_owned()))
+        );
+        // base64("admin:a??b") is "YWRtaW46YT8/Yg==", with a '/'
+        assert_eq!(
+            decode_authorization("YWRtaW46YT8/Yg=="),
+            Some(("admin".to_owned(), "a??b".to_owned()))
+        );
     }
 }
