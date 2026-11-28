@@ -210,6 +210,9 @@ impl<'r> FromRequest<'r> for ExAppContext<'r> {
 
     async fn from_request(req: &'r Request<'_>) -> Outcome<Self, Self::Error> {
         (|| {
+            if req.headers().get_one("ex-app-id")? != "ironcalc" {
+                return None;
+            }
             let authorization_app_api = req.headers().get_one("authorization-app-api")?;
             let (user_id, secret) = decode_authorization(authorization_app_api)?;
             rocket::debug!("Request from user {user_id}");
