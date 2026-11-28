@@ -118,11 +118,13 @@ pub async fn enabled(
             ctx.register_files_action(&files_action),
         )?;
     } else {
-        rocket::tokio::try_join!(
+        // Run every teardown call even if one fails (each logs its own error).
+        let results = rocket::tokio::join!(
             ctx.unregister_top_menu(top_menu.name),
             ctx.unregister_script(&script),
             ctx.unregister_files_action(files_action.name),
-        )?;
+        );
+        results.0.and(results.1).and(results.2)?;
     }
     Ok(())
 }
