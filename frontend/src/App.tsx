@@ -1,7 +1,12 @@
 import styled from "@emotion/styled";
 import { IronCalc, IronCalcIcon, init, Model } from "@ironcalc/workbook";
 import { useEffect } from "react";
-import { workbook_load, workbook_rename, workbook_save } from "./calls";
+import {
+  PROXY_BASE,
+  workbook_load,
+  workbook_rename,
+  workbook_save,
+} from "./calls";
 import { useAsync, useLocationState } from "./hooks";
 import TitleBar from "./TitleBar";
 import {
@@ -10,6 +15,12 @@ import {
   getShortLocaleCode,
   getTimezone,
 } from "./utils";
+
+// The production bundle is an IIFE, where import.meta.url is undefined, so
+// wasm-bindgen's default URL can't be resolved: point it at the proxied asset.
+const wasmUrl = import.meta.env.DEV
+  ? undefined
+  : `${PROXY_BASE}/assets/wasm_bg.wasm`;
 
 function App({ rootContainer }: { rootContainer: HTMLElement }) {
   const locale = getDefaultUILocale();
@@ -22,7 +33,7 @@ function App({ rootContainer }: { rootContainer: HTMLElement }) {
     data: model,
     error,
   } = useAsync(async (): Promise<Model> => {
-    const wasmInit = init();
+    const wasmInit = init({ module_or_path: wasmUrl });
     if (location) {
       const [, workbookBytes] = await Promise.all([
         wasmInit,
