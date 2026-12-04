@@ -32,6 +32,13 @@
 4. In the server folder run `cargo run`
 5. In the frontend folder run `npm install && npm run dev`
 6. Register the Rust server with the Nextcloud App API: `make register`
+
+   This registers without a secret, so AppAPI generates a random one. Keep it
+   that way, in development and in production. AppAPI signs in any request
+   carrying the app's secret as whichever user it names, from any address, so
+   the secret is a master key to every account. The server never needs its own
+   copy: it sends back the `AUTHORIZATION-APP-API` header of the request it is
+   handling. Re-registering rotates the secret and needs no change here.
 7. Open Nextcload in your browser: http://localhost:2180/apps/files/files?dir=/Documents
 8. Right-click the XLSX file (or click the ellipses)
 9. Click "Open with IronCalc"
