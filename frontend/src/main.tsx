@@ -14,7 +14,13 @@ shadowContainer.appendChild(shadowRoot);
 
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(workbookCss);
-shadowContainer.adoptedStyleSheets = [sheet];
+// IronCalc sets the UI font to "Inter" without a fallback, and we don't ship
+// Inter: fall back to Nextcloud's own font stack instead of the browser's serif.
+const overrides = new CSSStyleSheet();
+overrides.replaceSync(
+  `.ic-root { --typography-font-family: "Inter", var(--font-face, sans-serif); }`,
+);
+shadowContainer.adoptedStyleSheets = [sheet, overrides];
 
 const emotionCache = createCache({
   key: "ironcalc",
