@@ -19,6 +19,7 @@ pub struct Config {
     pub nextcloud_url: String,
     pub max_file_size_mib: u64,
     pub script_path: String,
+    pub default_action: bool,
 }
 
 #[launch]
