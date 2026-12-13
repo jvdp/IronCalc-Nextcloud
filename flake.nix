@@ -53,6 +53,33 @@
         }
       );
 
+      checks = forAllSystems (system: {
+        package = self.packages.${system}.default;
+
+        module = nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
+          name = "ironcalc-nextcloud";
+          nodes.machine =
+            { pkgs, ... }:
+            {
+              imports = [ self.nixosModules.default ];
+              services.ironcalc-nextcloud = {
+                enable = true;
+                nextcloudUrl = "http://localhost";
+              };
+              environment.systemPackages = [ pkgs.curl ];
+            };
+          testScript = ''
+            machine.wait_for_unit("ironcalc-nextcloud.service")
+            machine.wait_for_open_port(2620)
+            machine.succeed("curl -sf http://127.0.0.1:2620/heartbeat | grep -q ok")
+            machine.succeed("curl -sf -o /dev/null http://127.0.0.1:2620/assets/main.js")
+            machine.succeed("curl -sf -o /dev/null http://127.0.0.1:2620/assets/wasm_bg.wasm")
+            status = machine.succeed("curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:2620/api/workbook?path=x'")
+            assert status == "400", f"request without AppAPI headers got {status}"
+          '';
+        };
+      });
+
       nixosModules.default =
         {
           config,
