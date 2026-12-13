@@ -102,14 +102,7 @@ pub async fn enabled(
         name: "ironcalc",
         path: &config.script_path,
     };
-    let files_action = FilesAction {
-        name: "ironcalc",
-        display_name: "Open with IronCalc",
-        icon: "assets/ironcalc-black.svg",
-        order: -1000,
-        action_handler: "/files_action_handler",
-        mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    };
+    let files_action = files_action(config.default_action);
 
     if enabled == 1 {
         rocket::tokio::try_join!(
@@ -127,6 +120,21 @@ pub async fn enabled(
         results.0.and(results.1).and(results.2)?;
     }
     Ok(())
+}
+
+// Without default_action, order 0 sorts after the office suites' click actions
+// (Euro-Office -1, OnlyOffice -2). That matters while AppAPI treats every ExApp
+// file action as a default (nextcloud/app_api#887 sends default_action: null).
+fn files_action(default_action: bool) -> FilesAction<'static> {
+    FilesAction {
+        name: "ironcalc",
+        display_name: "Open with IronCalc",
+        icon: "assets/ironcalc-black.svg",
+        order: if default_action { -1000 } else { 0 },
+        action_handler: "/files_action_handler",
+        mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        default_action: default_action.then_some("default"),
+    }
 }
 
 #[derive(Deserialize, Debug)]
@@ -149,4 +157,28 @@ pub struct FileActionPayloadFile<'r> {
 pub fn files_action_handler(payload: Json<FileActionPayload>) -> Result<Value, Status> {
     let file = payload.files.first().ok_or(Status::BadRequest)?;
     Ok(json!({ "redirect_handler": format!("ironcalc{}/{}", file.directory, file.name) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_action_is_default_only_when_configured() {
+        let json = |default_action| serde_json::to_value(files_action(default_action)).ok();
+
+        let on = json(true);
+        assert_eq!(
+            on.as_ref().map(|v| &v["defaultAction"]),
+            Some(&json!("default"))
+        );
+        assert_eq!(on.as_ref().map(|v| &v["order"]), Some(&json!(-1000)));
+
+        let off = json(false);
+        assert_eq!(
+            off.as_ref().map(|v| v.get("defaultAction").is_none()),
+            Some(true)
+        );
+        assert_eq!(off.as_ref().map(|v| &v["order"]), Some(&json!(0)));
+    }
 }

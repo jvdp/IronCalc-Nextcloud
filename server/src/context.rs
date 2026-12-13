@@ -52,6 +52,8 @@ pub struct FilesAction<'a> {
     pub order: i32,
     pub action_handler: &'a str,
     pub mime: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_action: Option<&'a str>,
 }
 
 impl<'r> ExAppContext<'r> {

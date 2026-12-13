@@ -3,3 +3,5 @@ nextcloud_url = "http://localhost:2180"
 port = 2620
 max_file_size_mib = 50
 script_path = "assets/dev"
+# Open spreadsheets in IronCalc when clicked in Files, ahead of office suites.
+default_action = false
